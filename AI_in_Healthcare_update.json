@@ -1,0 +1,342 @@
+{
+  "name": "AI in Healthcare update",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 5
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce_owner",
+        "misfireGraceSeconds": 1
+      },
+      "id": "15582953-8d6f-413a-bbce-aab43118bd97",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -288,
+        -96
+      ],
+      "executeOnce": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=%22AI+in+healthcare%22+OR+%22artificial+intelligence+healthcare%22+when:7d&hl=en-US&gl=US&ceid=US:en",
+        "options": {}
+      },
+      "id": "218288a3-abcb-49a5-add5-13f27632e454",
+      "name": "Global AI Healthcare News",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=%22AI+in+healthcare%22+OR+%22artificial+intelligence+healthcare%22+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+        "options": {}
+      },
+      "id": "0a637cf3-ee8c-4ae2-b763-e9b7ecc13539",
+      "name": "Local (India) AI Healthcare News",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        96
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "059df4e2-0426-4a6e-a9e0-0b8becf9940b",
+      "name": "Combine News",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        368,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "articles",
+        "include": "specifiedFields",
+        "fieldsToInclude": "title,link,pubDate",
+        "options": {}
+      },
+      "id": "416bebec-93cb-4b46-bfca-d6cb4751f2bc",
+      "name": "Collect Articles",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        592,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.1-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.1 Flash-Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a healthcare technology news analyst. Using ONLY the news articles below (JSON, collected from the last 7 days from global and Indian sources), write a polished report titled \"AI in Healthcare: Weekly Update\" dated {{ $now.toFormat(\"MMMM d, yyyy\") }}. Structure: 1) Executive summary (3-5 bullets), 2) Global developments, 3) Local (India) developments, 4) Key trends. Cite the source link for each item. Output ONLY a complete, self-contained HTML document with inline CSS suitable for A4 PDF printing. Do not use markdown and do not wrap the output in code fences.\n\nArticles:\n{{ JSON.stringify($json.articles.slice(0, 40).map(a => ({ t: a.title, l: a.link, d: a.pubDate }))) }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "includeMergedResponse": true,
+          "maxOutputTokens": 6000,
+          "temperature": 0.4
+        }
+      },
+      "id": "ac609462-efd9-4562-85bd-898bd6fe0e5b",
+      "name": "Message a model",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        848,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "apiKey",
+        "operation": "URL/HTML to PDF",
+        "convertType": "htmlToPDF",
+        "html": "={{ $json.mergedResponse.replace(/```html/g, \"\").replace(/```/g, \"\") }}",
+        "advancedOptions": {
+          "name": "AI-in-Healthcare-Update.pdf",
+          "paperSize": "a4"
+        }
+      },
+      "id": "7ab143da-bb76-4608-a3e2-f5bb1e136d4d",
+      "name": "Create PDF",
+      "type": "n8n-nodes-pdfco.PDFco Api",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        128
+      ],
+      "credentials": {
+        "pdfcoApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "93443b48-d633-4f99-b4b6-ff226cf7bb12",
+      "name": "Download PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1472,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "divya.kumarkaran28@dmsiitd.org",
+        "subject": "=AI in Healthcare: Daily Update - {{ $now.toFormat(\"MMMM d, yyyy\") }}",
+        "message": "<p>Hi,</p><p>Please find attached the latest global and local news on AI in healthcare, summarised by Gemini.</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "id": "cbcbcc8d-77eb-49c4-8207-93c37f3d1298",
+      "name": "Email PDF Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1728,
+        0
+      ],
+      "webhookId": "ecc06679-58c4-45a3-ace5-e3f0a5d2abbf",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vIEaAaQUm9WrMoYy",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        96
+      ],
+      "id": "79c2c855-7101-46c7-9861-908f4a698908",
+      "name": "When clicking ‘Execute workflow’"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Global AI Healthcare News",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Local (India) AI Healthcare News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Global AI Healthcare News": {
+      "main": [
+        [
+          {
+            "node": "Combine News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Local (India) AI Healthcare News": {
+      "main": [
+        [
+          {
+            "node": "Combine News",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Combine News": {
+      "main": [
+        [
+          {
+            "node": "Collect Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Articles": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Create PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create PDF": {
+      "main": [
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF": {
+      "main": [
+        [
+          {
+            "node": "Email PDF Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Global AI Healthcare News",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Local (India) AI Healthcare News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    }
+  },
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
